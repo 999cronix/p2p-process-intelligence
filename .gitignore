@@ -1,0 +1,14 @@
+# Rohdaten nicht versionieren (BPIC 2019 ist über 4TU/IEEE zu beziehen)
+data/*.csv
+data/*.xes
+data/*.parquet
+!data/sample/
+
+# Databricks / Spark
+.databricks/
+*.egg-info/
+__pycache__/
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
