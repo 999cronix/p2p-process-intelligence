@@ -6,16 +6,23 @@
 # MAGIC Case ID wird zwingend auf Positionsbasis definiert, da unterschiedliche Positionen
 # MAGIC desselben Belegkopfs abweichende Liefer-/Rechnungszeitpunkte aufweisen können.
 
-from pyspark.sql import SparkSession
+# COMMAND ----------
+
 from pyspark.sql.functions import col, concat_ws
 
-spark = SparkSession.builder.appName("P2P_Silver_Cleaning").getOrCreate()
+# In Databricks ist 'spark' bereits als UC-faehige Session injiziert.
+# Ein eigenes SparkSession.builder.getOrCreate() erzeugt auf Serverless eine
+# losgeloeste Session, deren Table-Writes NICHT im Metastore landen.
+
+# Databricks Free Edition: Unity Catalog, kein Hive-Metastore.
+spark.sql("USE CATALOG workspace")
+spark.sql("USE SCHEMA default")
 
 # Aufgabe A3: Primärschlüssel-Generierung (CASE_KEY = EBELN-EBELP)
 # Aufgabe A4: Filterung von Stornobuchungen (z. B. NETPR <= 0, gegenläufige
 # Materialbelege Bewegungsart 101/102)
 silver_cases = (
-    spark.table("bronze_sap_ekpo")
+    spark.table("workspace.default.bronze_sap_ekpo")
     .filter(col("NETPR") > 0)
     .withColumn("CASE_KEY", concat_ws("-", col("EBELN"), col("EBELP")))
 )
@@ -27,6 +34,13 @@ silver_cases = (
 # TODO Aufgabe A5: Änderungsbeleg-Rekonstruktion (Change Price, Change Quantity)
 # aus Belegkopf-/Positionsversionen (CDPOS/CDHDR-Analogon) ableiten.
 
-silver_cases.write.format("delta").mode("overwrite").saveAsTable("silver_p2p_cases")
+silver_cases.write.format("delta").mode("overwrite").saveAsTable("workspace.default.silver_p2p_cases")
 
-display(silver_cases.limit(20))
+print(f"silver_p2p_cases geschrieben: {silver_cases.count()} Zeilen | Spalten: {silver_cases.columns}")
+
+import json
+dbutils.notebook.exit(json.dumps({
+    "table": "workspace.default.silver_p2p_cases",
+    "rows": silver_cases.count(),
+    "columns": silver_cases.columns,
+}))

@@ -1,5 +1,7 @@
 # End-to-End Process Intelligence: Procure-to-Pay mit Databricks & Celonis
 
+**Repository:** https://github.com/999cronix/p2p-process-intelligence
+
 Portfolio-Projekt für die Bewerbung als **Senior Process Mining Consultant / Process Mining Data Analyst**.
 Es bildet den vollständigen Lebenszyklus eines Enterprise-Process-Mining-Vorhabens im
 **Procure-to-Pay-Prozess (P2P)** ab — von der Rohdaten-Ingestion in Databricks bis zum
@@ -57,5 +59,34 @@ und [`docs/aufgabenkatalog.md`](docs/aufgabenkatalog.md) für die 20 konkreten A
 
 ## Datenquelle
 
-BPI Challenge 2019 Event Log, verfügbar über das 4TU.Centre for Research Data /
-IEEE Task Force on Process Mining.
+BPI Challenge 2019 Event Log (4TU.ResearchData, CC BY 4.0). Direkter Datei-Link ohne
+Login: https://data.4tu.nl/articles/_/12715853 (XES, 729 MB, MD5
+`4eb909242351193a61e1c15b9c3cc814`). Umwandlung XES → CSV lokal mit
+[`scripts/xes_to_csv.py`](scripts/xes_to_csv.py) (pm4py). Rohdaten liegen nicht im Repo.
+
+## Umgebung (Free Tier, kostenneutral)
+
+- **Databricks Free Edition** (Serverless). Unity Catalog `workspace`, Schema `default`,
+  Volume `workspace.default.p2p` (`bpic2019/`, `export/`). Public DBFS `/FileStore` ist
+  deaktiviert — alle Pfade laufen über das Volume.
+- **Celonis Free Plan** — Datenmodellierung/PQL ausschließlich manuell im Studio
+  (kein API-Zugriff im Free Plan, so gewollt). Upload-Datei: die eine CSV aus
+  `/Volumes/workspace/default/p2p/export/celonis_p2p_activities/` (< 1 GB).
+- Setup-Details: [`docs/setup_databricks.md`](docs/setup_databricks.md).
+
+### Notebooks in Databricks ausführen
+
+```
+databricks workspace mkdirs /Workspace/p2p-process-intelligence
+for f in notebooks/*.py; do
+  databricks workspace import "/Workspace/p2p-process-intelligence/$(basename "${f%.py}")" \
+    --file "$f" --language PYTHON --format SOURCE --overwrite
+done
+```
+
+Reihenfolge: `00` (synthetische SAP-EKPO) → `02` (Silver) → `03` (Gold + CSV-Export);
+`01` (BPIC-Bronze) sobald die CSV im Volume `bpic2019/` liegt.
+
+Ergebnis des Testlaufs (synthetischer Pfad, 50 000 Positionen):
+`bronze_sap_ekpo` 50 000 · `silver_p2p_cases` 50 000 · `gold_p2p_activities` 200 000 Zeilen ·
+CSV-Export 16,8 MB.

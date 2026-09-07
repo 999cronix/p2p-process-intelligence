@@ -5,13 +5,20 @@
 # MAGIC Aufgaben A6–A10: User-Klassifizierung, Event-Log-Synthese, deterministische
 # MAGIC Sortierung (`SORTING_FLAG`), Case-Attribut-Aggregation, CSV-Export für Celonis.
 
+# COMMAND ----------
+
 from pyspark.sql.functions import lit, expr, when, col, row_number
 from pyspark.sql.window import Window
-from pyspark.sql import SparkSession
 
-spark = SparkSession.builder.appName("P2P_Gold_Transformation").getOrCreate()
+# In Databricks ist 'spark' bereits als UC-faehige Session injiziert.
+# Ein eigenes SparkSession.builder.getOrCreate() erzeugt auf Serverless eine
+# losgeloeste Session, deren Table-Writes NICHT im Metastore landen.
 
-silver = spark.table("silver_p2p_cases")
+# Databricks Free Edition: Unity Catalog, kein Hive-Metastore.
+spark.sql("USE CATALOG workspace")
+spark.sql("USE SCHEMA default")
+
+silver = spark.table("workspace.default.silver_p2p_cases")
 
 # Event: Bestellerstellung
 ev_create_po = silver.select(
@@ -64,18 +71,29 @@ gold_activities = (
 sorting_window = Window.partitionBy("CASE_KEY").orderBy("EVENT_TIME")
 gold_activities = gold_activities.withColumn("SORTING_FLAG", row_number().over(sorting_window))
 
-gold_activities.write.format("delta").mode("overwrite").saveAsTable("gold_p2p_activities")
+gold_activities.write.format("delta").mode("overwrite").saveAsTable("workspace.default.gold_p2p_activities")
 
 # TODO Aufgabe A9: separate gold_p2p_case_table mit statischen Dimensionswerten
 # (Lieferant, Warengruppe, Gesamtnettowert) aus silver_p2p_cases aufbauen.
 
 # Aufgabe A10: CSV-Export für Celonis Free Plan Ingestion (Dateigröße optimiert,
-# unter 1-GB-Gesamtvolumen)
+# unter 1-GB-Gesamtvolumen). Ziel ist ein Unity-Catalog-Volume, da Public DBFS
+# /FileStore in der Free Edition deaktiviert ist. Die eine part-*.csv wird
+# anschließend per CLI heruntergeladen und manuell in Celonis hochgeladen.
 (
     gold_activities.coalesce(1)
     .write.option("header", "true")
     .mode("overwrite")
-    .csv("/FileStore/export/celonis_p2p_activities")
+    .csv("/Volumes/workspace/default/p2p/export/celonis_p2p_activities")
 )
 
-display(gold_activities.limit(20))
+print(f"gold_p2p_activities geschrieben: {gold_activities.count()} Zeilen | Schema: {gold_activities.dtypes}")
+
+import json
+_gold_cnt = gold_activities.count()
+dbutils.notebook.exit(json.dumps({
+    "table": "workspace.default.gold_p2p_activities",
+    "rows": _gold_cnt,
+    "schema": [f"{n}:{t}" for n, t in gold_activities.dtypes],
+    "csv_export": "/Volumes/workspace/default/p2p/export/celonis_p2p_activities",
+}))
