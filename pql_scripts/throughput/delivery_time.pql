@@ -1,0 +1,5 @@
+-- Lieferzeit in Tagen, Bestellung bis erster Wareneingang
+AVG(CALC_THROUGHPUT(
+    FIRST_OCCURRENCE['Create Purchase Order Item'] TO FIRST_OCCURRENCE['Record Goods Receipt'],
+    REMAP_TIMESTAMPS("activities"."EVENT_TIME", DAYS)
+))

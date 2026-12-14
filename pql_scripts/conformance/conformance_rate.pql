@@ -1,0 +1,6 @@
+-- Sollreihenfolge eingehalten, Zwischenschritte erlaubt
+100.0 * AVG(
+    CASE WHEN PROCESS EQUALS START 'Create Purchase Order Item' TO ANY TO 'Record Goods Receipt'
+        TO ANY TO 'Record Invoice Receipt' TO ANY TO 'Clear Invoice' END
+    THEN 1 ELSE 0 END
+)

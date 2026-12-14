@@ -1,7 +1,0 @@
--- Automatisierungsgrad (Touchless Order Rate): Anteil vollautomatischer Events
-100.0 * AVG(
-    CASE
-        WHEN "_CEL_P2P_ACTIVITIES"."USER_TYPE" IN ('System', 'Batch Job') THEN 1.0
-        ELSE 0.0
-    END
-)

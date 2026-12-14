@@ -1,12 +1,10 @@
--- First-Time-Right-Rate (FTR): Anteil der Vorgänge ohne Nacharbeit/Preis-/Mengenänderung
--- Aufgabe B5
+-- Anteil der Cases ohne Nacharbeit
 100.0 * AVG(
-    CASE
-        WHEN PU_COUNT(
-            "_CEL_P2P_CASES",
-            "_CEL_P2P_ACTIVITIES"."ACTIVITY_EN",
-            "_CEL_P2P_ACTIVITIES"."ACTIVITY_EN" LIKE 'Change%'
-        ) = 0 THEN 1.0
-        ELSE 0.0
-    END
+    CASE WHEN
+        PROCESS NOT EQUALS 'Change Price'
+        AND PROCESS NOT EQUALS 'Change Quantity'
+        AND PROCESS NOT EQUALS 'Set Payment Block'
+        AND PROCESS NOT EQUALS 'Cancel Invoice Receipt'
+        AND PROCESS NOT EQUALS 'Delete Purchase Order Item'
+    THEN 1 ELSE 0 END
 )

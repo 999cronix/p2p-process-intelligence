@@ -1,8 +1,5 @@
--- Durchlaufzeit (Cycle Time): CASE_START bis CASE_END, in Tagen
--- Aufgabe B3
-AVG(
-    CALC_THROUGHPUT(
-        CASE_START TO CASE_END,
-        REMAP_TIMESTAMPS("_CEL_P2P_ACTIVITIES"."EVENT_TIME", DAYS)
-    )
-)
+-- Durchlaufzeit in Tagen, erstes bis letztes Event
+AVG(CALC_THROUGHPUT(
+    CASE_START TO CASE_END,
+    REMAP_TIMESTAMPS("activities"."EVENT_TIME", DAYS)
+))

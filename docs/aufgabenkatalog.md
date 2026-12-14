@@ -1,5 +1,7 @@
 # Aufgabenkatalog (20 Aufgaben)
 
+Ursprüngliche Planung. Was umgesetzt ist, steht unter „Stand“ im [README](../README.md).
+
 ## Block A: Data Engineering in Databricks (PySpark)
 
 1. **Daten-Ingestion** — BPIC-2019-Rohdaten ins Databricks File System laden, als partitionierte Delta-Tabelle `bronze_bpic_2019` persistieren
@@ -28,5 +30,4 @@
 
 ## Referenz-PQL-Kennzahlen
 
-Siehe `pql_scripts/` für lauffähige Vorlagen zu Durchlaufzeit, FTR, Maverick Buying und
-Automatisierungsgrad — direkt aus der Projektkonzeption übernommen.
+Siehe `pql_scripts/` für die verwendeten Formeln.

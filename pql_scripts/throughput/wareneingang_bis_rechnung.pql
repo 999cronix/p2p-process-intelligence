@@ -1,8 +1,0 @@
--- Liegezeit zwischen Wareneingang und Rechnungsbuchung (Engpassanalyse)
--- Aufgabe B4
-AVG(
-    CALC_THROUGHPUT(
-        FIRST_OCCURRENCE['Record Goods Receipt'] TO FIRST_OCCURRENCE['Record Invoice Receipt'],
-        REMAP_TIMESTAMPS("_CEL_P2P_ACTIVITIES"."EVENT_TIME", DAYS)
-    )
-)

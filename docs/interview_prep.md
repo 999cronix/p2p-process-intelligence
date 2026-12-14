@@ -30,19 +30,3 @@ Datenvolumina (Multi-Terabyte) ersetzt **Object-Centric Process Mining (OCPM)** 
 klassische 1-Event-Log-Modell, um n:m-Beziehungen zwischen mehreren Objekten (z. B.
 mehrere Lieferungen zu einer Bestellung, geteilte Rechnungen) nativ und ohne
 Aktivitäts-Duplizierung abzubilden.
-
-## CV-Formulierung (Referenztext)
-
-**End-to-End Procure-to-Pay Process Intelligence Solution (Databricks & Celonis)**
-
-- Konzeption und Realisierung einer skalierbaren Data-Engineering- und Process-Mining-
-  Pipeline basierend auf 1,59 Mio. Transaktionsdatensätzen (BPIC 2019 Benchmark)
-- Aufbau einer PySpark-basierten Medallion-Architektur in Databricks: Harmonisierung von
-  SAP-ERP-Belegflüssen, Behebung von Zeitstempel-Anomalien, Extraktion des kanonischen
-  Event-Logs
-- Modellierung des Sternschemas in Celonis; Entwicklung komplexer PQL-Kennzahlen
-  (First-Time-Right, Maverick Buying, Durchlaufzeiten) via Pull-Up-Funktionen und
-  Prozessoperatoren
-- Durchführung von Conformance Checking und Root-Cause-Analysen: Identifikation
-  kritischer Durchlaufzeit-Treiber und Quantifizierung eines Working-Capital-
-  Optimierungspotenzials

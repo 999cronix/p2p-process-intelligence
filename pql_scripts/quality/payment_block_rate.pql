@@ -1,0 +1,4 @@
+-- Anteil der Cases, bei denen eine Zahlsperre aufgehoben wurde
+100.0 * AVG(
+    CASE WHEN PROCESS EQUALS 'Remove Payment Block' THEN 1 ELSE 0 END
+)

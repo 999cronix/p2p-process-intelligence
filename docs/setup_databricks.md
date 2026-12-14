@@ -36,47 +36,30 @@ for f in notebooks/*.py; do
 done
 ```
 
-Pipeline als Serverless-Job (Reihenfolge 00 -> 02 -> 03):
-
-```
-databricks jobs submit --json '{
-  "run_name": "p2p_pipeline",
-  "tasks": [
-    {"task_key":"gen00","notebook_task":{"notebook_path":"/Workspace/p2p-process-intelligence/00_synthetic_sap_generator"}},
-    {"task_key":"silver02","depends_on":[{"task_key":"gen00"}],"notebook_task":{"notebook_path":"/Workspace/p2p-process-intelligence/02_cleaning_silver"}},
-    {"task_key":"gold03","depends_on":[{"task_key":"silver02"}],"notebook_task":{"notebook_path":"/Workspace/p2p-process-intelligence/03_transformation_gold"}}
-  ]
-}'
-```
-
-Notebook `01` (BPIC-Bronze) separat, sobald `BPI_Challenge_2019.csv` im Volume liegt:
+Zuerst die CSV ins Volume legen (Konvertierung: `scripts/xes_to_csv.py`):
 
 ```
 databricks fs cp data/BPI_Challenge_2019.csv \
   dbfs:/Volumes/workspace/default/p2p/bpic2019/BPI_Challenge_2019.csv --overwrite
 ```
 
+Danach die Notebooks `01`, `02`, `03` nacheinander ausführen.
+
 ## 4. CSV-Export für Celonis herunterladen
 
 ```
-databricks fs ls dbfs:/Volumes/workspace/default/p2p/export/celonis_p2p_activities
+databricks fs ls dbfs:/Volumes/workspace/default/p2p/gold_export/activities
 databricks fs cp \
-  dbfs:/Volumes/workspace/default/p2p/export/celonis_p2p_activities/part-00000-*.csv \
-  celonis_export/celonis_p2p_activities.csv
+  dbfs:/Volumes/workspace/default/p2p/gold_export/activities/part-00000-*.csv \
+  celonis_gold_export/activities.csv
 ```
 
-Diese CSV manuell in **Celonis Data Integration** hochladen (Free Plan, < 1 GB).
+Ebenso `gold_export/cases`. Beide CSVs manuell in **Celonis Data Integration** hochladen (Free Plan, < 1 GB).
 
-## Anpassungen an den Skeleton-Notebooks (Free Edition Serverless)
+## Stolperfallen in Databricks Free Edition
 
-Ohne diese Änderungen melden die Notebook-Jobs zwar `SUCCESS`, schreiben aber nichts
-Persistentes:
-
-| Problem | Fix |
+| Problem | Lösung |
 |---|---|
-| Kein `# COMMAND ----------`-Trenner → gesamter Python-Code landet in der `%md`-Zelle und wird nie ausgeführt | Zell-Trenner nach dem Markdown-Block eingefügt |
-| `spark = SparkSession.builder…getOrCreate()` erzeugt auf Serverless eine losgelöste Session (Writes gehen verloren) | Zeile entfernt, injizierten `spark` nutzen |
-| `date_add(…, floor(rand()*180))` → Typfehler (BIGINT statt INT) unter ANSI | `cast(floor(…) as int)` |
-| `/FileStore/...` deaktiviert | Pfade auf `/Volumes/workspace/default/p2p/...` |
-| Unqualifizierte Tabellennamen | `workspace.default.<tabelle>` + `USE CATALOG/SCHEMA` |
-| `display(...)` in Job-Kontext | `print(...)` + `dbutils.notebook.exit(<json>)` als Task-Output |
+| Ohne `# COMMAND ----------` landet der Code in der `%md`-Zelle und läuft nie, der Job meldet trotzdem `SUCCESS` | Zell-Trenner setzen |
+| Eigenes `SparkSession.builder…getOrCreate()` erzeugt auf Serverless eine losgelöste Session | injizierten `spark` nutzen |
+| `/FileStore` ist deaktiviert | Unity-Catalog-Volume verwenden |

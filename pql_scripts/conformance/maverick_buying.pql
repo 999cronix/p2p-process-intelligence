@@ -1,16 +1,5 @@
--- Maverick Buying: Rechnung wird verbucht, bevor die Bestellung formal existiert
--- Aufgabe B6
-100.0 * (
-    COUNT(
-        DISTINCT CASE
-            WHEN MATCH_ACTIVITIES(
-                "_CEL_P2P_ACTIVITIES"."ACTIVITY_EN",
-                'Record Invoice Receipt' -> 'Create Purchase Order Item'
-            ) = 1
-            THEN "_CEL_P2P_CASES"."CASE_KEY"
-            ELSE NULL
-        END
-    )
-    /
-    COUNT(DISTINCT "_CEL_P2P_CASES"."CASE_KEY")
+-- Lieferantenrechnung liegt vor der Bestellung
+100.0 * AVG(
+    CASE WHEN PROCESS EQUALS 'Vendor creates invoice' TO ANY TO 'Create Purchase Order Item'
+    THEN 1 ELSE 0 END
 )

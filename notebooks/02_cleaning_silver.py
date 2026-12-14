@@ -1,46 +1,71 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # 02 – Silver Layer: Konsolidierung und Business-Logik
+# MAGIC # 02 – Silver: Bereinigung
 # MAGIC
-# MAGIC Aufgaben A3/A4: zusammengesetzter Case-Key auf Positionsbasis, Storno-Filterung.
-# MAGIC Case ID wird zwingend auf Positionsbasis definiert, da unterschiedliche Positionen
-# MAGIC desselben Belegkopfs abweichende Liefer-/Rechnungszeitpunkte aufweisen können.
+# MAGIC Typen erzwingen, deduplizieren, Zeitstempel-Ausreißer entfernen, Texte
+# MAGIC standardisieren, Hilfsspalten ableiten. Jede entfernte Zeile wird abgeglichen.
 
 # COMMAND ----------
 
-from pyspark.sql.functions import col, concat_ws
+import uuid
 
-# In Databricks ist 'spark' bereits als UC-faehige Session injiziert.
-# Ein eigenes SparkSession.builder.getOrCreate() erzeugt auf Serverless eine
-# losgeloeste Session, deren Table-Writes NICHT im Metastore landen.
+from pyspark.sql.functions import col, current_timestamp, lit, row_number, to_date, trim, when
+from pyspark.sql.functions import min as spark_min
+from pyspark.sql.types import StringType
+from pyspark.sql.window import Window
 
-# Databricks Free Edition: Unity Catalog, kein Hive-Metastore.
-spark.sql("USE CATALOG workspace")
-spark.sql("USE SCHEMA default")
+SOURCE = "workspace.default.bronze_bpic_2019"
+TARGET = "workspace.default.silver_bpic_2019"
+KEY = ["case_concept_name", "concept_name", "time_timestamp"]
 
-# Aufgabe A3: Primärschlüssel-Generierung (CASE_KEY = EBELN-EBELP)
-# Aufgabe A4: Filterung von Stornobuchungen (z. B. NETPR <= 0, gegenläufige
-# Materialbelege Bewegungsart 101/102)
-silver_cases = (
-    spark.table("workspace.default.bronze_sap_ekpo")
-    .filter(col("NETPR") > 0)
-    .withColumn("CASE_KEY", concat_ws("-", col("EBELN"), col("EBELP")))
+bronze = spark.table(SOURCE)
+bronze_rows = bronze.count()
+
+# Explizite Typen statt inferSchema
+casts = {
+    "time_timestamp": "timestamp",
+    "cumulative_net_worth_eur": "double",
+    "case_purchasing_document": "long",
+    "case_item": "long",
+    "case_gr_based_inv_verif": "boolean",
+    "case_goods_receipt": "boolean",
+}
+silver = bronze
+for name, dtype in casts.items():
+    silver = silver.withColumn(name, col(name).cast(dtype))
+
+# Deduplizierung auf dem semantischen Schlüssel
+silver = silver.dropDuplicates(KEY)
+dedup_rows = silver.count()
+
+# Gültiger Zeitraum: 2018 bis 2020
+silver = silver.filter(to_date("time_timestamp").between("2018-01-01", "2020-12-31"))
+valid_rows = silver.count()
+
+# trim, leere Strings zu null
+for field in silver.schema.fields:
+    if isinstance(field.dataType, StringType):
+        silver = silver.withColumn(field.name, when(trim(col(field.name)) != "", trim(col(field.name))))
+
+silver = silver.dropna(subset=KEY)
+
+case = Window.partitionBy("case_concept_name")
+silver = (
+    silver.withColumn("event_date", to_date("time_timestamp"))
+    .withColumn("case_start_timestamp", spark_min("time_timestamp").over(case))
+    .withColumn("event_number_in_case", row_number().over(case.orderBy("time_timestamp", "concept_name")))
+    .withColumn("silver_ingestion_timestamp", current_timestamp())
+    .withColumn("silver_pipeline_run_id", lit(str(uuid.uuid4())))
 )
 
-# TODO Aufgabe A4 (Erweiterung): gegenläufige Materialbelege (101 Wareneingang /
-# 102 Storno) identifizieren und ausgeglichene Buchungspaare eliminieren, sobald
-# reale Materialbeleg-Bewegungsarten aus BPIC bzw. Änderungsbelegen vorliegen.
+silver.write.format("delta").mode("overwrite").partitionBy("event_year", "event_month").saveAsTable(TARGET)
 
-# TODO Aufgabe A5: Änderungsbeleg-Rekonstruktion (Change Price, Change Quantity)
-# aus Belegkopf-/Positionsversionen (CDPOS/CDHDR-Analogon) ableiten.
-
-silver_cases.write.format("delta").mode("overwrite").saveAsTable("workspace.default.silver_p2p_cases")
-
-print(f"silver_p2p_cases geschrieben: {silver_cases.count()} Zeilen | Spalten: {silver_cases.columns}")
-
-import json
-dbutils.notebook.exit(json.dumps({
-    "table": "workspace.default.silver_p2p_cases",
-    "rows": silver_cases.count(),
-    "columns": silver_cases.columns,
-}))
+# Reconciliation und Assertions
+result = spark.table(TARGET)
+rows = result.count()
+print(f"Bronze {bronze_rows} | Duplikate {bronze_rows - dedup_rows} | "
+      f"außerhalb Zeitraum {dedup_rows - valid_rows} | Nulls {valid_rows - rows} | Silver {rows}")
+assert 0 < rows <= bronze_rows
+assert result.dropDuplicates(KEY).count() == rows
+for name in KEY:
+    assert result.filter(col(name).isNull()).count() == 0
